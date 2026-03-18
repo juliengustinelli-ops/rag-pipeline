@@ -21,4 +21,7 @@ async def health():
 
 
 from app.ingestion import router as ingestion_router
+from app.query import router as query_router
+
 app.include_router(ingestion_router, tags=["Ingestion"])
+app.include_router(query_router, tags=["Query"])
