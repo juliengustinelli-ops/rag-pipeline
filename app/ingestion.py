@@ -2,6 +2,7 @@ import os
 import pdfplumber
 from fastapi import APIRouter, UploadFile, File, HTTPException
 from typing import List
+from app.store import chunk_text, embed_chunks, add_to_store, get_store_stats
 
 router = APIRouter()
 
@@ -63,9 +64,19 @@ async def upload_files(files: List[UploadFile] = File(...)):
 
         extracted_pages[file.filename] = pages
 
+        # Chunk and embed each page
+        all_chunks = []
+        for page in pages:
+            chunks = chunk_text(page["text"], source=file.filename, page_num=page["page_num"])
+            all_chunks.extend(chunks)
+
+        embedded = embed_chunks(all_chunks)
+        add_to_store(embedded)
+
         results.append({
             "filename": file.filename,
             "pages_extracted": len(pages),
+            "chunks_created": len(all_chunks),
             "status": "success"
         })
 
@@ -78,7 +89,8 @@ async def upload_files(files: List[UploadFile] = File(...)):
 @router.get("/documents")
 async def list_documents():
     """
-    Returns a list of all documents currently loaded in memory.
+    Returns a list of all documents currently loaded in memory,
+    along with vector store stats.
     """
     return {
         "documents": [
@@ -87,5 +99,6 @@ async def list_documents():
                 "pages": len(pages)
             }
             for fname, pages in extracted_pages.items()
-        ]
+        ],
+        "store": get_store_stats()
     }
