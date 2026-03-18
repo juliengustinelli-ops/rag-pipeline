@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from app.intent import process_query
 from app.search import hybrid_search
 from app.generation import generate_answer
+from app.filters import check_refusal, filter_hallucinations
 
 router = APIRouter()
 
@@ -43,6 +44,16 @@ async def query(request: QueryRequest):
     """
     if not request.question.strip():
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
+
+    # Step 0 — hard refusal check (PII + legal/medical) before any LLM call
+    refusal = check_refusal(request.question)
+    if refusal["should_refuse"]:
+        return QueryResponse(
+            answer=refusal["reason"],
+            intent="refusal",
+            sources=[],
+            needs_search=False
+        )
 
     # Step 1 — intent detection + query transformation
     processed = process_query(request.question)
@@ -89,11 +100,16 @@ async def query(request: QueryRequest):
     ]
 
     # Step 5 — generate answer with Mistral
-    answer = generate_answer(request.question, chunks, intent=intent)
+    raw_answer = generate_answer(request.question, chunks, intent=intent)
+
+    # Step 6 — hallucination filter
+    filtered = filter_hallucinations(raw_answer, chunks)
+    answer = filtered["answer"]
 
     return QueryResponse(
         answer=answer,
         intent=intent,
         sources=sources,
-        needs_search=True
+        needs_search=True,
+        insufficient_evidence=filtered["answer_unreliable"]
     )
