@@ -20,4 +20,5 @@ async def health():
     return {"status": "ok"}
 
 
-# Routers will be added here as we build each module
+from app.ingestion import router as ingestion_router
+app.include_router(ingestion_router, tags=["Ingestion"])
