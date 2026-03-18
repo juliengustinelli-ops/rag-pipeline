@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from app.intent import process_query
 from app.search import hybrid_search
+from app.generation import generate_answer
 
 router = APIRouter()
 
@@ -87,9 +88,8 @@ async def query(request: QueryRequest):
         for chunk in chunks
     ]
 
-    # Generation will be added in Hour 8
-    # For now return the top chunk as a placeholder answer
-    answer = f"[Generation coming in Hour 8]\n\nTop retrieved chunk:\n{chunks[0]['text']}"
+    # Step 5 — generate answer with Mistral
+    answer = generate_answer(request.question, chunks, intent=intent)
 
     return QueryResponse(
         answer=answer,
