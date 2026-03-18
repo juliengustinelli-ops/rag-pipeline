@@ -1,7 +1,11 @@
+import os
 import re
 import math
 import numpy as np
+from mistralai import Mistral
 from app.store import vector_store
+
+client = Mistral(api_key=os.environ.get("MISTRAL_API_KEY"))
 
 
 # ─────────────────────────────────────────────
@@ -210,3 +214,56 @@ def reciprocal_rank_fusion(semantic_results: list, bm25_results: list, top_k: in
         }
         for item in sorted_chunks[:top_k]
     ]
+
+
+# ─────────────────────────────────────────────
+# Hybrid Search — Main Entry Point
+# ─────────────────────────────────────────────
+
+def embed_query(query: str) -> np.ndarray:
+    """
+    Embed the user query using Mistral embeddings.
+    Uses the same model as ingestion so vectors are comparable.
+    """
+    response = client.embeddings.create(
+        model="mistral-embed",
+        inputs=[query]
+    )
+    return np.array(response.data[0].embedding, dtype=np.float32)
+
+
+def hybrid_search(query: str, top_k: int = 5) -> dict:
+    """
+    Full hybrid search pipeline:
+      1. Embed the query (Mistral)
+      2. Run semantic search (cosine similarity)
+      3. Run BM25 keyword search
+      4. Merge both result lists with RRF
+      5. Return top_k chunks + the best similarity score for threshold checks
+
+    The best_score returned is the top semantic similarity score.
+    Used downstream to decide if evidence is strong enough to answer.
+    """
+    if not vector_store:
+        return {"chunks": [], "best_score": 0.0}
+
+    # Step 1 — embed query
+    query_embedding = embed_query(query)
+
+    # Step 2 — semantic search
+    semantic_results = semantic_search(query_embedding, top_k=top_k * 2)
+
+    # Step 3 — BM25 keyword search
+    bm25_index = build_bm25_index(vector_store)
+    bm25_results = bm25_score(query, bm25_index, top_k=top_k * 2)
+
+    # Step 4 — RRF fusion
+    fused = reciprocal_rank_fusion(semantic_results, bm25_results, top_k=top_k)
+
+    # Best semantic score for downstream threshold check
+    best_score = semantic_results[0]["semantic_score"] if semantic_results else 0.0
+
+    return {
+        "chunks": fused,
+        "best_score": best_score
+    }
