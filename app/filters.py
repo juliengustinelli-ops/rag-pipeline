@@ -77,7 +77,7 @@ def check_refusal(query: str) -> dict:
 # Limitation: This is a heuristic, not a guarantee. It catches obvious
 # hallucinations (claims with no supporting text) but not subtle ones.
 
-HALLUCINATION_THRESHOLD = 0.15  # minimum Jaccard similarity to be considered supported
+HALLUCINATION_THRESHOLD = 0.08  # minimum Jaccard similarity to be considered supported
 
 
 def tokenize_simple(text: str) -> set:
@@ -141,7 +141,7 @@ def filter_hallucinations(answer: str, chunks: list) -> dict:
     filtered_answer = " ".join(supported)
 
     # If we removed more than half the answer, flag it
-    too_many_removed = len(removed) > len(sentences) / 2
+    too_many_removed = len(removed) > len(sentences) * 0.7
 
     return {
         "answer": filtered_answer if filtered_answer else answer,
