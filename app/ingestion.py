@@ -1,4 +1,5 @@
 import os
+import io
 import pdfplumber
 from fastapi import APIRouter, UploadFile, File, HTTPException
 from typing import List
@@ -19,7 +20,6 @@ def extract_text_from_pdf(file_bytes: bytes, filename: str) -> List[dict]:
     """
     pages = []
     try:
-        import io
         with pdfplumber.open(io.BytesIO(file_bytes)) as pdf:
             for i, page in enumerate(pdf.pages):
                 text = page.extract_text()

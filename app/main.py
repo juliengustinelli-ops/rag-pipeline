@@ -20,6 +20,8 @@ async def health():
     return {"status": "ok"}
 
 
+# Router imports must come after load_dotenv() — modules create Mistral clients on import,
+# which read MISTRAL_API_KEY from the environment. Loading routers first would fail.
 from app.ingestion import router as ingestion_router
 from app.query import router as query_router
 

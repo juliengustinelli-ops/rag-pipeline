@@ -29,16 +29,15 @@ def chunk_text(text: str, source: str, page_num: int, chunk_size: int = 400, ove
 
     chunks = []
     current_words = []
-    current_sentences = []
 
     for sentence in sentences:
         words = sentence.split()
 
         # If adding this sentence would exceed chunk_size, flush current chunk
         if len(current_words) + len(words) > chunk_size and current_words:
-            chunk_text = " ".join(current_words)
+            chunk_str = " ".join(current_words)
             chunks.append({
-                "text": chunk_text,
+                "text": chunk_str,
                 "source": source,
                 "page_num": page_num
             })

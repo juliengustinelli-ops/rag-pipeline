@@ -40,7 +40,9 @@ async def query(request: QueryRequest):
       2. Handle greetings + refusals immediately (no search)
       3. Run hybrid search on knowledge base
       4. Check similarity threshold — return 'insufficient evidence' if too low
-      5. Generate answer (added in Hour 8 — returns chunks for now)
+      5. Build sources list for citations
+      6. Generate answer with Mistral
+      7. Hallucination filter
     """
     if not request.question.strip():
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
@@ -99,10 +101,10 @@ async def query(request: QueryRequest):
         for chunk in chunks
     ]
 
-    # Step 5 — generate answer with Mistral
+    # Step 6 — generate answer with Mistral
     raw_answer = generate_answer(request.question, chunks, intent=intent)
 
-    # Step 6 — hallucination filter
+    # Step 7 — hallucination filter
     filtered = filter_hallucinations(raw_answer, chunks)
     answer = filtered["answer"]
 
